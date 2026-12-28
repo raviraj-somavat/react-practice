@@ -1,52 +1,79 @@
-import mongoose from "mongoose";
-import expenseModel from "../model/expense.js";
+import mongoose from 'mongoose';
+import expenseModel from '../model/expense.js';
 
-export const createExpense=async(req,res)=>{
-    try {
-        const {category,title,amount}  =req.body
-        let expense=await expenseModel.create(
-       {
-            title,
-            category,
-            amount
-        }
-    )  
-    res.status(201).json({msg:"expense created"})
-    }catch(e){
-        res.status(500).json({msg:`error while creating expense ${e.message}`})
+// Create a new expense
+export const createExpense = async (req, res) => {
+  try {
+    const { title, amount, category, date } = req.body;
+
+    if (!title || !category || amount === undefined || amount === '') {
+      return res.status(400).json({ msg: 'Title, amount, and category are required' });
     }
 
-}
-export const getAllExpense=async(req,res)=>{
-    try{
-        let data=await expenseModel.find()
-        res.status(200).json({msg:data})
-    }catch(e){
-        res.status(500).json({msg:`error occur while fetching ${e.message}`})
+    const expense = await expenseModel.create({
+      title,
+      amount: Number(amount),
+      category,
+      ...(date ? { date } : {}),
+    });
+
+    return res.status(201).json({ msg: 'Expense created', data: expense });
+  } catch (e) {
+    return res.status(500).json({ msg: `Error while creating expense: ${e.message}` });
+  }
+};
+
+// Get all expenses (newest first)
+export const getAllExpense = async (req, res) => {
+  try {
+    const data = await expenseModel.find().sort({ date: -1, createdAt: -1 });
+    return res.status(200).json({ msg: 'Expenses fetched', data });
+  } catch (e) {
+    return res.status(500).json({ msg: `Error while fetching expenses: ${e.message}` });
+  }
+};
+
+// Update an expense by ID
+export const UpdateExpense = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ msg: 'Invalid expense ID' });
     }
-}
-export const UpdateExpense=async(req,res)=>{
-    try{
-        let {id}=req.params;
-        let updateData=expenseModel.findByIdAndUpdate(
-            id,
-            req.body
-        )
-        res.status(200).json({msg:"data is updated"})
-    }catch(e){
-        res.status(500).json({msg:`error occur during update ${e.message}`})
+
+    const updateData = await expenseModel.findByIdAndUpdate(id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!updateData) {
+      return res.status(404).json({ msg: 'Expense not found' });
     }
-}
-export const DeleteExpense=async(req,res)=>{
-    try{
-        let {id}=req.params;
-        expenseModel.findByIdAndDelete(id)
-        res.status(200).json(
-            {
-                msg:"data deleted"
-            }
-        )
-    }catch(e){
-        res.status(500).json({msg:`error occur while deletion`})
+
+    return res.status(200).json({ msg: 'Expense updated', data: updateData });
+  } catch (e) {
+    return res.status(500).json({ msg: `Error during update: ${e.message}` });
+  }
+};
+
+// Delete an expense by ID
+export const DeleteExpense = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ msg: 'Invalid expense ID' });
     }
-}
+
+    const deletedData = await expenseModel.findByIdAndDelete(id);
+
+    if (!deletedData) {
+      return res.status(404).json({ msg: 'Expense not found' });
+    }
+
+    return res.status(200).json({ msg: 'Expense deleted', data: deletedData });
+  } catch (e) {
+    return res.status(500).json({ msg: `Error while deleting expense: ${e.message}` });
+  }
+};
